@@ -28,8 +28,8 @@ jobs:
           echo "Package version: $VERSION"
 
       # No automatic version bumps. Publish only when the GitHub release
-      # v{version} does not exist yet. The release is created last, so it marks
-      # a version that is already on npm, and a failed run can just be re-run.
+      # v{version} does not exist yet. The release is created last, once npm
+      # serves the version, so a failed run does not leave a release behind.
       #
       # NOTE: Releases created with GITHUB_TOKEN do NOT trigger other
       # workflows' `on: release` hooks (GitHub recursion guard). So npm
@@ -78,6 +78,23 @@ jobs:
             grep -h " oidc " "$(npm config get cache)"/_logs/*-debug-*.log || echo "no OIDC entries"
             exit 1
           }
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+
+      # `npm publish` succeeds once npm accepts the package. Processing takes
+      # a few more minutes and can still fail.
+      - name: Wait until npm serves the version
+        if: steps.release.outputs.needed == 'true'
+        run: |
+          for _ in $(seq 60); do
+            if [ -n "$(npm view "fastify-lcache@${VERSION}" version 2>/dev/null)" ]; then
+              echo "fastify-lcache@${VERSION} is on npm"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::npm accepted fastify-lcache@${VERSION} but does not serve it after 15 minutes"
+          exit 1
         env:
           VERSION: ${{ steps.version.outputs.version }}
 
