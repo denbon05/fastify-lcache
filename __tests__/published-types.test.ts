@@ -4,12 +4,16 @@ import path from "node:path";
 
 const rootDir = path.resolve(__dirname, "..");
 
-const tsc = (...args: string[]) =>
-  spawnSync(
+const tsc = (...args: string[]) => {
+  const { status, stdout } = spawnSync(
     process.execPath,
     [require.resolve("typescript/bin/tsc"), ...args],
     { cwd: rootDir, encoding: "utf8" }
-  ).stdout;
+  );
+  return { status, stdout };
+};
+
+const success = { status: 0, stdout: "" };
 
 describe("Published types", () => {
   let dir: string;
@@ -17,7 +21,9 @@ describe("Published types", () => {
   beforeAll(() => {
     // inside node_modules so that "fastify" is resolved for the emitted files
     dir = fs.mkdtempSync(path.join(rootDir, "node_modules", ".types-test-"));
-    tsc("-p", "tsconfig.build.json", "--outDir", path.join(dir, "dist"));
+    expect(
+      tsc("-p", "tsconfig.build.json", "--outDir", path.join(dir, "dist"))
+    ).toEqual(success);
   }, 60_000);
 
   afterAll(() => {
@@ -38,12 +44,12 @@ describe("Published types", () => {
       app.lcache.has(1);`
     );
 
-    const errors = tsc(
+    const result = tsc(
       consumer,
       ...["--noEmit", "--strict", "--esModuleInterop", "--skipLibCheck"],
       ...["--module", "commonjs", "--moduleResolution", "node"]
     );
-    expect(errors).toBe("");
+    expect(result).toEqual(success);
   }, 60_000);
 
   it("emitted files should not contain unresolvable path aliases", () => {

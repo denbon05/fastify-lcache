@@ -66,7 +66,7 @@ axios.get(url);
 
 ```ts
 {
-  ttlInMinutes?: 5,
+  ttlInMinutes?: 5, // Infinity to keep data until reset
   disableCache?: false,
   statusesToCache?: [200],
   methodsToCache?: ['GET'],
@@ -82,7 +82,7 @@ axios.get(url);
 ```ts
 interface ILightCache {
   // Get cached data
-  get<T>(key: string): T;
+  get<T>(key: string): T | undefined;
 
   // Set data to cache
   set<T>(key: string, value: T): void;
