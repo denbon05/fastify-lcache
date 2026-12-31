@@ -34,7 +34,8 @@ export default class Storage implements IStorage {
     this.src.set(key, value);
     this.timers.set(
       key,
-      setTimeout(() => this.remove(key), this.options.ttlInMs)
+      // unref: pending eviction should not keep the process alive
+      setTimeout(() => this.remove(key), this.options.ttlInMs).unref()
     );
   };
 
