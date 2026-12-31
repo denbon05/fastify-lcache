@@ -6,7 +6,6 @@ export interface IStorageOptions {
 }
 
 export type Src = Map<string, any>;
-export type SrcMeta = Map<string, { updatedAt: number }>;
 
 export type StoredData<T> = {
   payload: T;
