@@ -1,3 +1,4 @@
+import { MAX_TIMEOUT_MS } from "../constants";
 import type {
   IStorage,
   IStorageOptions,
@@ -26,17 +27,27 @@ export default class Storage implements IStorage {
     this.src.delete(key);
   };
 
+  /** Schedule removal of the key, in several steps if setTimeout can't wait that long */
+  private scheduleRemoval = (key: string, delayInMs: number): void => {
+    const timeoutInMs = Math.min(delayInMs, MAX_TIMEOUT_MS);
+    const timer = setTimeout(() => {
+      if (delayInMs > timeoutInMs) {
+        this.scheduleRemoval(key, delayInMs - timeoutInMs);
+      } else {
+        this.remove(key);
+      }
+    }, timeoutInMs);
+    // pending eviction should not keep the process alive
+    this.timers.set(key, timer.unref());
+  };
+
   public get = <T>(key: string): StoredData<T> => this.src.get(key) ?? {};
 
   public set = <T>(key: string, value: StoredData<T>): void => {
     // TTL is counted from the latest set
     clearTimeout(this.timers.get(key));
     this.src.set(key, value);
-    this.timers.set(
-      key,
-      // unref: pending eviction should not keep the process alive
-      setTimeout(() => this.remove(key), this.options.ttlInMs).unref()
-    );
+    this.scheduleRemoval(key, this.options.ttlInMs);
   };
 
   public has = (key: string): boolean => this.src.has(key);

@@ -7,6 +7,12 @@ const getMilliseconds = (min: number): number => min * 60000;
 export const wildcardToRegExp = (pattern: string) =>
   new RegExp(`^${pattern.replace(/\*/g, ".*")}$`);
 
+/** Drop undefined values, so they don't override defaults when merged */
+export const omitUndefined = <T extends object>(obj: T): T =>
+  Object.fromEntries(
+    Object.entries(obj).filter(([, value]) => value !== undefined)
+  ) as T;
+
 export const formatOptions = (opts: Required<ICacheOptions>): FormattedOps => ({
   // options as is
   ...opts,

@@ -117,4 +117,52 @@ describe("MapStorage", () => {
       expect(jest.getTimerCount()).toBe(0);
     });
   });
+
+  describe("TTL above the setTimeout limit (~24.8 days)", () => {
+    const dayInMs = 24 * 60 * 60 * 1_000;
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it("data should be kept for the full TTL", () => {
+      storage = new MapStorage({ ttlInMs: 60 * dayInMs });
+      storage.set("key", { payload: "value" });
+
+      jest.advanceTimersByTime(60 * dayInMs - 1);
+      expect(storage.has("key")).toBeTruthy();
+
+      jest.advanceTimersByTime(1);
+      expect(storage.has("key")).toBeFalsy();
+    });
+
+    it("overwriting a key should restart its TTL", () => {
+      storage = new MapStorage({ ttlInMs: 30 * dayInMs });
+      storage.set("key", { payload: "v1" });
+      jest.advanceTimersByTime(29 * dayInMs);
+      storage.set("key", { payload: "v2" });
+
+      jest.advanceTimersByTime(30 * dayInMs - 1);
+      expect(storage.has("key")).toBeTruthy();
+
+      jest.advanceTimersByTime(1);
+      expect(storage.has("key")).toBeFalsy();
+    });
+
+    it("infinite TTL should keep data until reset", () => {
+      storage = new MapStorage({ ttlInMs: Infinity });
+      storage.set("key", { payload: "value" });
+
+      jest.advanceTimersByTime(365 * dayInMs);
+      expect(storage.has("key")).toBeTruthy();
+
+      storage.reset("key");
+      expect(storage.has("key")).toBeFalsy();
+      expect(jest.getTimerCount()).toBe(0);
+    });
+  });
 });

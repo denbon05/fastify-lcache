@@ -294,6 +294,25 @@ describe("Light Cache Fastify plugin", () => {
     });
   });
 
+  it("options set to undefined should fall back to defaults", async () => {
+    app = await getApp({
+      ttlInMinutes: undefined,
+      statusesToCache: undefined,
+      methodsToCache: undefined,
+      excludeRoutes: undefined,
+      includeRoutes: undefined,
+    });
+
+    await app.inject({ path: "/ping" });
+    // enough for an entry with a broken TTL to be evicted
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
+    await app.inject({ path: "/ping" });
+
+    expect(spies.getPing).toHaveBeenCalledTimes(1);
+  });
+
   describe("Disabled lcache plugin", () => {
     const methodsToCache: RequestMethod[] = ["get", "post", "delete"];
 

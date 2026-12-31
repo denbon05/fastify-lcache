@@ -29,7 +29,10 @@ const cache: FastifyPluginCallback<ICacheOptions> = (
   opts: ICacheOptions = {},
   next
 ) => {
-  const pluginOpts = utils.formatOptions({ ...defaultOpts, ...opts });
+  const pluginOpts = utils.formatOptions({
+    ...defaultOpts,
+    ...utils.omitUndefined(opts),
+  });
 
   const storage = new MapStorage({
     ttlInMs: pluginOpts.ttlInMs,
