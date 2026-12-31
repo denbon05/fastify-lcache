@@ -27,28 +27,28 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Package version: $VERSION"
 
-      # No automatic version bumps. Create a GitHub release only when
-      # v{version} does not already exist.
+      # No automatic version bumps. Publish only when the GitHub release
+      # v{version} does not exist yet. The release is created last, once npm
+      # serves the version, so a failed run does not leave a release behind.
       #
       # NOTE: Releases created with GITHUB_TOKEN do NOT trigger other
       # workflows' `on: release` hooks (GitHub recursion guard). So npm
-      # publish must happen in this job when we create the release.
-      - name: Create release if missing
+      # publish must happen in this job.
+      - name: Check if version is already released
         id: release
         run: |
-          VERSION="${{ steps.version.outputs.version }}"
           if gh release view "v${VERSION}" 2>/dev/null; then
             echo "Release v${VERSION} already exists, skipping"
-            echo "created=false" >> "$GITHUB_OUTPUT"
-            exit 0
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
           fi
-          gh release create "v${VERSION}" --generate-notes --target "${{ github.sha }}"
-          echo "created=true" >> "$GITHUB_OUTPUT"
         env:
+          VERSION: ${{ steps.version.outputs.version }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: actions/setup-node@v4
-        if: steps.release.outputs.created == 'true'
+        if: steps.release.outputs.needed == 'true'
         with:
           node-version: "24.x"
           registry-url: "https://registry.npmjs.org"
@@ -56,13 +56,51 @@ jobs:
       # npm Trusted Publishing (OIDC) requires npm >= 11.5.1. The npm bundled
       # with Node 24 is older, so upgrade explicitly before publishing.
       - name: Upgrade npm for trusted publishing
-        if: steps.release.outputs.created == 'true'
+        if: steps.release.outputs.needed == 'true'
         run: npm install -g npm@latest
 
       - name: Publish to npm
-        if: steps.release.outputs.created == 'true'
+        if: steps.release.outputs.needed == 'true'
         run: |
+          # already on npm if an earlier run failed after publishing
+          if [ -n "$(npm view "fastify-lcache@${VERSION}" version 2>/dev/null)" ]; then
+            echo "fastify-lcache@${VERSION} is already on npm, skipping"
+            exit 0
+          fi
+
           npm ci
           npm test
           npm run build
-          npm publish
+          # npm reports a failed Trusted Publishing login only in its debug log,
+          # the visible error is a misleading 404
+          npm publish || {
+            echo "Trusted Publishing (OIDC) log:"
+            grep -h " oidc " "$(npm config get cache)"/_logs/*-debug-*.log || echo "no OIDC entries"
+            exit 1
+          }
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+
+      # `npm publish` succeeds once npm accepts the package. Processing takes
+      # a few more minutes and can still fail.
+      - name: Wait until npm serves the version
+        if: steps.release.outputs.needed == 'true'
+        run: |
+          for _ in $(seq 60); do
+            if [ -n "$(npm view "fastify-lcache@${VERSION}" version 2>/dev/null)" ]; then
+              echo "fastify-lcache@${VERSION} is on npm"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::npm accepted fastify-lcache@${VERSION} but does not serve it after 15 minutes"
+          exit 1
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+
+      - name: Create GitHub release
+        if: steps.release.outputs.needed == 'true'
+        run: gh release create "v${VERSION}" --generate-notes --target "${{ github.sha }}"
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
