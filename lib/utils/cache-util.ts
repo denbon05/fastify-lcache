@@ -3,7 +3,7 @@ import type {
   ICachePluginOptions,
   RequestMethod,
   ShouldCacheRouteParam,
-} from "@/types/lcache";
+} from "../types/lcache";
 import type { FastifyRequest } from "fastify";
 import { wildcardToRegExp } from "./helpers";
 

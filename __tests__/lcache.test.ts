@@ -1,4 +1,3 @@
-import "@/types/fastify";
 import type { RequestMethod } from "@/types/lcache";
 import type { FastifyInstance } from "fastify";
 import { getApp, spies } from "./helpers/lcache";

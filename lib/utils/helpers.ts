@@ -1,5 +1,5 @@
-import type { BuildCacheKeyParam } from "@/types/cached-key";
 import { createHash } from "node:crypto";
+import type { BuildCacheKeyParam } from "../types/cached-key";
 import type { FormattedOps, ICacheOptions } from "../types/lcache";
 
 const getMilliseconds = (min: number): number => min * 60000;
