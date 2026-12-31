@@ -31,7 +31,8 @@ export interface ICacheOptions {
    */
   disableCache?: boolean;
 
-  /** Time to live - remove cached data after a certain time specified in minutes
+  /** Time to live - remove cached data after a certain time specified in minutes.
+   * Use `Infinity` to keep it until reset
    * @default 5
    */
   ttlInMinutes?: number;

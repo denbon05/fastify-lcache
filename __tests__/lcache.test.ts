@@ -1,4 +1,3 @@
-import "@/types/fastify";
 import type { RequestMethod } from "@/types/lcache";
 import type { FastifyInstance } from "fastify";
 import { getApp, spies } from "./helpers/lcache";
@@ -293,6 +292,25 @@ describe("Light Cache Fastify plugin", () => {
 
       expect(spies.getDate).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it("options set to undefined should fall back to defaults", async () => {
+    app = await getApp({
+      ttlInMinutes: undefined,
+      statusesToCache: undefined,
+      methodsToCache: undefined,
+      excludeRoutes: undefined,
+      includeRoutes: undefined,
+    });
+
+    await app.inject({ path: "/ping" });
+    // enough for an entry with a broken TTL to be evicted
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
+    await app.inject({ path: "/ping" });
+
+    expect(spies.getPing).toHaveBeenCalledTimes(1);
   });
 
   describe("Disabled lcache plugin", () => {

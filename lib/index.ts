@@ -3,8 +3,15 @@ import fp from "fastify-plugin";
 import * as constants from "./constants";
 import { LightCache } from "./models/LightCache";
 import MapStorage from "./models/MapStorage";
-import type { ICacheOptions } from "./types/lcache";
+import type { ICacheOptions, ILightCache } from "./types/lcache";
 import * as utils from "./utils";
+
+// has to be in the entry file, tsc doesn't emit separate .d.ts files
+declare module "fastify" {
+  interface FastifyInstance {
+    lcache: ILightCache;
+  }
+}
 
 // all default options goes here
 const defaultOpts: Required<ICacheOptions> = {
@@ -22,7 +29,10 @@ const cache: FastifyPluginCallback<ICacheOptions> = (
   opts: ICacheOptions = {},
   next
 ) => {
-  const pluginOpts = utils.formatOptions({ ...defaultOpts, ...opts });
+  const pluginOpts = utils.formatOptions({
+    ...defaultOpts,
+    ...utils.omitUndefined(opts),
+  });
 
   const storage = new MapStorage({
     ttlInMs: pluginOpts.ttlInMs,
